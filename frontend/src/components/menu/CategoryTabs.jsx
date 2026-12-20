@@ -59,6 +59,11 @@ function CategoryTabs({
                             aria-pressed={isActive}
                             onClick={() => onSelectCategory?.(c.id)}
                         >
+                            {c.id === "ai" && (
+                                <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3M19 0Q19.5 4 24 5Q19.5 6 19 10Q18 6 14 5Q18 4 19 0"/>
+                                </svg>
+                            )}
                             <span>{c.label}</span>
                         </button>
                     )

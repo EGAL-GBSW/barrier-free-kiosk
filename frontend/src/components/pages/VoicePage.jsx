@@ -19,6 +19,8 @@ import VoiceProgressPopup from "../voice/VoiceProgressPopup"
  */
 function VoicePage({
     products = [],
+    showingAI = false,
+    emptyMessage = "",
     pageSize = 6,
     currentPage = 1,
     totalPages = 1,
@@ -26,27 +28,32 @@ function VoicePage({
     onPageChange,
     speechStatus = "",
     draft = "",
-    pendingQuote,
-    onConfirmQuote,
-    confirmingQuote,
     voiceProgress,
 }) {
     return (
         <section className="voice-page-v2" aria-label="메뉴 화면">
             {/* 메뉴 카탈로그 (터치 메뉴와 동일) */}
-            <div className="voice-catalogue">
-                <ProductGrid
-                    products={products}
-                    pageSize={pageSize}
-                    onSelectProduct={onSelectProduct}
-                />
-                <MenuPagination
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    onPrev={() => onPageChange?.(currentPage - 1)}
-                    onNext={() => onPageChange?.(currentPage + 1)}
-                    onPageChange={onPageChange}
-                />
+            <div className="voice-catalogue" data-recommended={showingAI}>
+                {emptyMessage ? (
+                    <p role="status" className="recommendation-empty">{emptyMessage}</p>
+                ) : (
+                    <>
+                        <ProductGrid
+                            products={products}
+                            pageSize={pageSize}
+                            onSelectProduct={onSelectProduct}
+                        />
+                        {(!showingAI || totalPages > 1) && (
+                            <MenuPagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                onPrev={() => onPageChange?.(currentPage - 1)}
+                                onNext={() => onPageChange?.(currentPage + 1)}
+                                onPageChange={onPageChange}
+                            />
+                        )}
+                    </>
+                )}
             </div>
 
             {voiceProgress ? (
@@ -54,9 +61,6 @@ function VoicePage({
                     {...voiceProgress}
                     message={speechStatus}
                     draft={draft}
-                    quote={pendingQuote}
-                    onConfirm={onConfirmQuote}
-                    confirming={confirmingQuote}
                 />
             ) : (
                 <p className="voice-inline-status" role="status">{speechStatus}</p>

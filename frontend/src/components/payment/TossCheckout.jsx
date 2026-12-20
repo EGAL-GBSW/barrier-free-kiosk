@@ -44,7 +44,7 @@ function loadSDK() {
  *   amount         {number}    결제 금액
  *   onReadyChange  {Function}  위젯 준비 상태 변경 (widgets | null) => void
  */
-function TossCheckout({ amount, onReadyChange }) {
+function TossCheckout({ amount, onReadyChange, widgetDemo = false }) {
     const [status, setStatus] = useState("결제 화면을 불러오는 중입니다.")
     const [failed, setFailed] = useState(false)
     const [attempt, setAttempt] = useState(0)
@@ -122,7 +122,7 @@ function TossCheckout({ amount, onReadyChange }) {
                 </button>
             )}
             <p className="toss-test-note">
-                테스트 결제 · 실제 금액은 청구되지 않습니다.
+                {widgetDemo ? "시연용 · 결제하기를 누르면 실제 결제 없이 주문만 접수됩니다." : "테스트 결제 · 실제 금액은 청구되지 않습니다."}
             </p>
         </section>
     )

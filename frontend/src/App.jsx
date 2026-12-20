@@ -5,6 +5,7 @@ import PaymentResultPage from "./components/pages/PaymentResultPage"
 import { createPaymentOrder } from "./api/client"
 import { total } from "./components/menu/menuData"
 
+const widgetDemo = import.meta.env.VITE_CHECKOUT_MODE === "widget-demo"
 const testMode = import.meta.env.VITE_CHECKOUT_MODE === "toss-test"
 
 async function startTestPayment({ cart, orderType, widgets }) {
@@ -21,7 +22,7 @@ const isPaymentReturn = () =>
   /^\/payment\/(success|fail)\/?$/.test(window.location.pathname)
 
 function App() {
-  const [paymentReturn, setPaymentReturn] = useState(isPaymentReturn)
+  const [paymentReturn, setPaymentReturn] = useState(() => testMode && isPaymentReturn())
   const [page, setPage] = useState(paymentReturn ? "complete" : "start")
   const [step, setStep] = useState(paymentReturn ? 5 : 1)
   const [font, setFont] = useState(0)
@@ -41,6 +42,7 @@ function App() {
       currentStep={step}
       font={font}
       onFont={setFont}
+      widgetDemo={widgetDemo}
       onCheckout={testMode ? startTestPayment : undefined}
       completeSlot={
         paymentReturn ? <PaymentResultPage onDone={goToStart} /> : undefined

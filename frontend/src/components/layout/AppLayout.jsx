@@ -26,6 +26,7 @@ import {
     lineKey,
 } from "../menu/menuData"
 
+const aiCategories = [{ id: "ai", label: "AI 추천" }, ...CATEGORIES]
 const useTeamAi = import.meta.env.VITE_VOICE_MODE === "ai"
 
 /**
@@ -77,6 +78,7 @@ function AppLayout({
     font = 0,
     onFont,
     isCheckoutOpen = false,
+    widgetDemo = false,
     onCheckout,
     toast: toastProps = { message: "", visible: false },
     overlay: overlayProps = { visible: false },
@@ -96,6 +98,7 @@ function AppLayout({
 
     // 메뉴 탐색 및 장바구니 상태 관리
     const [activeCategory, setActiveCategory] = useState("all")
+    const [suggestions, setSuggestions] = useState(null)
     const [menuPage, setMenuPage] = useState(0)
     const [cart, setCart] = useState([])
     const [selectedProduct, setSelectedProduct] = useState(null)
@@ -220,35 +223,33 @@ function AppLayout({
         onAddToCart: handleAddToCart,
         onToast: showToast,
     })
+    const openCheckout = (lines) => {
+        if (checkoutLock.current) throw new Error("이미 주문을 처리하고 있어요.")
+        setCart(lines)
+        setCheckoutReturnPage(activePage)
+        setInternalPage("payment")
+    }
+
     const aiVoiceOrder = useAiVoiceOrder({
         cart,
         orderType,
-        onConfirmOrder: async (quote) => {
-            if (checkoutLock.current) throw new Error("이미 주문을 처리하고 있어요.")
-            if (onCheckout) {
-                setCart(quote.cart)
-                setCheckoutReturnPage(activePage)
-                setInternalPage("payment")
-                return
-            }
-            checkoutLock.current = true
-            try {
-                const order = await createOrder(quote.orderType, quote.cart, quote.amount)
-                setReceipt(toReceipt(order))
-                setInternalPage("complete")
-            } finally {
-                checkoutLock.current = false
-            }
+        onCheckoutReady: openCheckout,
+        onRecommendations: (entries) => {
+            const matches = entries.map(entry => MENUS.find(menu =>
+                entry.menuId != null ? menu.id === entry.menuId : menu.name === entry.menu
+            )).filter(Boolean)
+            setSuggestions([...new Set(matches)])
+            setActiveCategory("ai")
+            setMenuPage(0)
         },
     })
     const voiceOrder = useTeamAi ? aiVoiceOrder : browserVoiceOrder
 
     // 폰트 단계 및 카테고리에 따른 메뉴 필터링 및 페이징 계산
-    const pageSize = font === 2 ? 2 : 6
-    const filteredProducts =
-        activeCategory === "all"
-            ? MENUS
-            : MENUS.filter((m) => m.category === activeCategory)
+    const showingAI = activeCategory === "ai"
+    const pageSize = font === 2 ? 2 : showingAI ? 3 : 6
+    const filteredProducts = showingAI ? (suggestions ?? [])
+        : activeCategory === "all" ? MENUS : MENUS.filter((m) => m.category === activeCategory)
     const totalPages = Math.max(
         1,
         Math.ceil(filteredProducts.length / pageSize)
@@ -262,7 +263,6 @@ function AppLayout({
     // 왼쪽 탭의 터치/음성 주문 전환
     // 음성 주문: 음성 인식 시작 + 화면 중앙에 "음성 주문이 시작되었습니다." 안내
     const handleOrderMode = (mode) => {
-        if (aiVoiceOrder.confirming) return
         setOrderMode(mode)
         if (mode === "touch") {
             voiceOrder.stopListening()
@@ -318,8 +318,7 @@ function AppLayout({
     const handleDockPay = () => {
         if (!cart.length || checkoutLock.current) return
         voiceOrder.stopListening()
-        setCheckoutReturnPage(activePage)
-        setInternalPage("payment")
+        openCheckout(cart)
     }
 
     const handleCheckoutBack = () => {
@@ -332,10 +331,11 @@ function AppLayout({
         setCheckoutBusy(true)
         setCheckoutError("")
         try {
-            if (onCheckout) {
+            if (onCheckout && !widgetDemo) {
                 await onCheckout({ cart, orderType, widgets })
             } else {
-                const order = await createOrder(orderType, cart)
+                const order = await createOrder(orderType, cart, total(cart))
+                if (!order?.orderId) throw new Error("주문 번호를 확인하지 못했어요. 직원에게 문의해 주세요.")
                 setReceipt(toReceipt(order))
                 setInternalPage("complete")
             }
@@ -366,6 +366,7 @@ function AppLayout({
         setOrderType("DINE_IN")
         setOrderMode("touch")
         setVoiceNoticeKey(0)
+        setSuggestions(null)
         setActiveCategory("all")
         setMenuPage(0)
         handleHomeNavigation()
@@ -467,7 +468,7 @@ function AppLayout({
     // 기본 카테고리 탭 (CategoryTabs 컴포넌트 연동)
     const renderDefaultCategoryTabs = () => (
         <CategoryTabs
-            categories={CATEGORIES}
+            categories={useTeamAi ? aiCategories : CATEGORIES}
             activeCategory={activeCategory}
             onSelectCategory={handleSelectCategory}
             orderMode={orderMode}
@@ -480,6 +481,12 @@ function AppLayout({
         if (activePage === "menu" || activePage === "voice") {
             return (
                 <VoicePage
+                    showingAI={showingAI}
+                    emptyMessage={showingAI && !filteredProducts.length
+                        ? suggestions === null
+                            ? "음성 주문에서 원하는 맛이나 메뉴를 말씀해 주세요."
+                            : "조건에 맞는 메뉴가 없어요. 다른 조건을 말씀해 주세요."
+                        : ""}
                     products={visibleProducts}
                     pageSize={pageSize}
                     currentPage={safePage + 1}
@@ -488,13 +495,9 @@ function AppLayout({
                     onPageChange={(p) => handlePageChange(p - 1)}
                     speechStatus={voiceOrder.speechStatus}
                     draft={useTeamAi ? aiVoiceOrder.draft : ""}
-                    pendingQuote={useTeamAi ? aiVoiceOrder.pending : null}
-                    onConfirmQuote={aiVoiceOrder.confirmPending}
-                    confirmingQuote={aiVoiceOrder.confirming}
                     voiceProgress={useTeamAi ? {
                         phase: aiVoiceOrder.phase,
                         transcript: aiVoiceOrder.transcript,
-                        listening: aiVoiceOrder.listening,
                         onRetry: aiVoiceOrder.toggleListen,
                         onClose: () => handleOrderMode("touch"),
                     } : null}
@@ -646,7 +649,7 @@ function AppLayout({
                 </div>
                 <div className="dock-payment-summary">
                     <div className="dock-amount">
-                        <span>{onCheckout ? "총 결제 금액" : "총 주문 금액"}</span>
+                        <span>{onCheckout || widgetDemo ? "총 결제 금액" : "총 주문 금액"}</span>
                         <strong aria-live="polite">{money(cartTotal)}</strong>
                     </div>
                     <button
@@ -677,7 +680,7 @@ function AppLayout({
                         <path d="M4 7V5l13-3v5M3 7h17v14H3V7Z" />
                         <path d="M16 12h6v5h-6a2.5 2.5 0 0 1 0-5Z" />
                     </svg>
-                    <span>{onCheckout ? "결제하기" : "주문 확인"}</span>
+                    <span>{onCheckout || widgetDemo ? "결제하기" : "주문 확인"}</span>
                 </button>
             </section>
         )
@@ -707,7 +710,8 @@ function AppLayout({
                     onBack={handleCheckoutBack}
                     onPay={handleCheckout}
                     busy={checkoutBusy}
-                    demo={!onCheckout}
+                    demo={!onCheckout && !widgetDemo}
+                    widgetDemo={widgetDemo}
                 />
             )}
 
@@ -722,7 +726,7 @@ function AppLayout({
                         onFont={onFont}
                     />
                     <StepBar
-                        demo={!onCheckout && !completeSlot}
+                        demo={!onCheckout && !completeSlot && (!widgetDemo || isComplete)}
                         currentStep={stepNumber}
                         isCheckoutOpen={isCheckoutOpen}
                     />

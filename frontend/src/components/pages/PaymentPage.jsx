@@ -28,6 +28,7 @@ function PaymentPage({
     onPay,
     busy = false,
     demo = false,
+    widgetDemo = false,
 }) {
     const [widgets, setWidgets] = useState(null)
     const amount = total(cart)
@@ -37,7 +38,7 @@ function PaymentPage({
             <header className="checkout-top">
                 <span className="checkout-brand">모그커피</span>
                 <h2>{demo ? "주문 확인" : "결제하기"}</h2>
-                <span className="checkout-test-tag">{demo ? "시연 주문" : "테스트 결제"}</span>
+                <span className="checkout-test-tag">{demo || widgetDemo ? "시연 주문" : "테스트 결제"}</span>
             </header>
 
             <StepBar currentStep={4} isCheckoutOpen demo={demo} />
@@ -49,7 +50,7 @@ function PaymentPage({
                         <h3>주문을 접수할까요?</h3>
                         <p>시연 주문은 서버에 저장되며 결제는 진행되지 않습니다.</p>
                     </section>
-                ) : <TossCheckout amount={amount} onReadyChange={setWidgets} />}
+                ) : <TossCheckout widgetDemo={widgetDemo} amount={amount} onReadyChange={setWidgets} />}
             </div>
 
             <footer className="checkout-bottom">

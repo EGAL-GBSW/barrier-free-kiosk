@@ -1,27 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { analyzeVoice, closeVoiceSession, quoteVoiceOrder } from "../../api/client"
-import { lineKey, MENUS } from "../menu/menuData"
-import { makeKoreanUtterance } from "./koreanSpeech"
+import { lineKey, MENUS, total } from "../menu/menuData"
+import { greeting, speakWithCaptions, voiceReply, warmSpeech } from "./koreanSpeech"
+import { createSpeechTurn } from "./speechTurn"
+import { isCheckoutRequest, readyItems } from "./confirmation"
 
-const isConfirmation = (text) =>
-    /^(?:네|예|응|(?:네|예|응)?주문(?:할게요|해주세요|확정해주세요|확정할게요))$/.test(text.replace(/[\s,.!?]/g, ""))
+const ttsUrl = import.meta.env.VITE_TTS_URL
+const voice = import.meta.env.VITE_TTS_VOICE || "F2"
 
 function stopRecognition(job) {
-    const recognition = job.recognition
+    job.recognition?.stop()
     job.recognition = null
-    if (!recognition) return
-    recognition.onresult = recognition.onend = recognition.onerror = null
-    try { recognition.abort() } catch { /* 이미 종료됨 */ }
 }
 
 function stopJob(job) {
     stopRecognition(job)
+    job.speech?.abort()
+    void job.audio?.close().catch(() => {})
     if (!job.request) job.controller.abort()
-    if (job.utterance) {
-        job.utterance.onend = job.utterance.onerror = null
-        window.speechSynthesis?.cancel()
-        job.utterance = null
-    }
     // 중계 요청이 진행 중이면 원격 세션 변경이 끝난 뒤 정리합니다.
     void Promise.resolve(job.request).finally(() => closeVoiceSession(job.id)).catch(() => {})
 }
@@ -39,25 +35,19 @@ function mergeOrder(touchCart, aiItems) {
     return [...merged.values()]
 }
 
-export function useAiVoiceOrder({ cart, orderType, onConfirmOrder }) {
-    const [listening, setListening] = useState(false)
+export function useAiVoiceOrder({ cart, orderType, onCheckoutReady, onRecommendations }) {
     const [speechStatus, setSpeechStatus] = useState("")
     const [phase, setPhase] = useState("idle")
     const [transcript, setTranscript] = useState("")
     const [draft, setDraft] = useState("")
-    const [pending, setPending] = useState(null)
-    const [confirming, setConfirming] = useState(false)
     const jobRef = useRef(null)
-    const context = useRef({ cart, orderType, onConfirmOrder })
-    useEffect(() => { context.current = { cart, orderType, onConfirmOrder } }, [cart, orderType, onConfirmOrder])
+    const context = useRef({ cart, orderType, onCheckoutReady, onRecommendations })
+    useEffect(() => { context.current = { cart, orderType, onCheckoutReady, onRecommendations } }, [cart, orderType, onCheckoutReady, onRecommendations])
 
     const stopListening = useCallback(() => {
         const job = jobRef.current
-        if (job?.committing) return
         jobRef.current = null
         if (job) stopJob(job)
-        setListening(false)
-        setPending(null)
         setDraft("")
         setPhase("idle")
         setTranscript("")
@@ -70,194 +60,147 @@ export function useAiVoiceOrder({ cart, orderType, onConfirmOrder }) {
         if (job) stopJob(job)
     }, [])
 
-    async function confirmPending() {
-        const job = jobRef.current
-        if (!job?.quote || job.busy || job.committing) return
-        const quote = job.quote
-        if (quote.cartSignature !== JSON.stringify(context.current.cart) || quote.orderType !== context.current.orderType) {
-            job.quote = null
-            setPending(null)
+    async function speakAndListen(job, message) {
+        if (jobRef.current !== job) return
+        setPhase("preparing")
+        setSpeechStatus("")
+        const speech = new AbortController()
+        job.speech = speech
+        try {
+            await speakWithCaptions({
+                context: job.audio, url: ttsUrl, voice, message, signal: speech.signal,
+                onCaption: (line) => {
+                    job.lastQuestion = line
+                    setPhase("speaking")
+                    setSpeechStatus(line)
+                },
+            })
+        } catch {
+            if (speech.signal.aborted || jobRef.current !== job) return
+            speech.abort()
+            job.speech = null
             setPhase("retry")
-            setSpeechStatus("장바구니가 바뀌었어요. 다시 ‘결제해 주세요’라고 말씀해 주세요.")
+            setSpeechStatus(message + " 화면을 확인하고 다시 말하기를 눌러 주세요.")
             return
         }
-        job.committing = true
-        setConfirming(true)
-        stopRecognition(job)
-        if (job.utterance) {
-            job.utterance.onend = job.utterance.onerror = null
-            window.speechSynthesis?.cancel()
-            job.utterance = null
-        }
-        setListening(false)
-        job.quote = null
-        setPending(null)
-        try {
-            await context.current.onConfirmOrder(quote)
-            job.committing = false
-            if (jobRef.current === job) stopListening()
-        } catch (error) {
-            if (jobRef.current === job) {
-                setPhase("retry")
-                setSpeechStatus(error.message || "주문을 접수하지 못했어요.")
-            }
-        } finally {
-            job.committing = false
-            setConfirming(false)
-        }
+        if (speech.signal.aborted || jobRef.current !== job) return
+        job.speech = null
+        listen(job, true)
     }
 
-    function speakAndListen(job, message) {
+    async function checkout(job, items) {
+        setPhase("checkout")
+        const { cart, orderType } = context.current
+        const lines = mergeOrder(cart, items)
+        job.request = quoteVoiceOrder(orderType, lines)
+        const quote = await job.request
         if (jobRef.current !== job) return
-        setSpeechStatus(message)
-        stopRecognition(job)
-        const utterance = makeKoreanUtterance(message, window.speechSynthesis, window.SpeechSynthesisUtterance)
-        if (!utterance) {
-            setPhase("retry")
-            setSpeechStatus(message + " 화면을 확인하고 다시 말하기를 눌러 주세요.")
-            return
+        if (cart !== context.current.cart || orderType !== context.current.orderType) {
+            throw new Error("장바구니가 바뀌었어요. 주문을 다시 확인해 주세요.")
         }
-        job.utterance = utterance
-        utterance.onend = () => {
-            if (jobRef.current !== job || job.utterance !== utterance) return
-            job.utterance = null
-            listen(job, true)
+        if (total(lines) !== quote.totalPrice) {
+            throw new Error("안내 금액과 화면의 가격이 달라요. 메뉴 가격을 확인해 주세요.")
         }
-        utterance.onerror = () => {
-            if (jobRef.current !== job || job.utterance !== utterance) return
-            job.utterance = null
-            setPhase("retry")
-            setSpeechStatus(message + " 음성 주문 버튼을 눌러 답해 주세요.")
-        }
-        try {
-            window.speechSynthesis.speak(utterance)
-        } catch {
-            job.utterance = null
-            setPhase("retry")
-            setSpeechStatus(message + " 화면을 확인하고 다시 말하기를 눌러 주세요.")
-        }
+        context.current.onCheckoutReady(lines)
+        stopListening()
     }
 
     async function processText(job, text) {
-        if (job.quote && isConfirmation(text)) {
-            await confirmPending()
-            return
-        }
-        job.quote = null
-        setPending(null)
         job.busy = true
         setTranscript(text)
-        setPhase("analyzing")
-        setSpeechStatus("AI가 주문을 확인하고 있어요.")
-        let reply
+        setSpeechStatus("")
+        const wantsCheckout = isCheckoutRequest(text)
         try {
+            // 명확한 결제 요청은 직전의 완성된 주문으로 곧장 견적을 조회한다.
+            if (wantsCheckout && job.items) {
+                await checkout(job, job.items)
+                return
+            }
+            // 새 발화가 변경 요청일 수 있으므로 이전 주문으로 진행하지 않는다.
+            job.items = null
+            setPhase("analyzing")
             job.request = analyzeVoice(job.id, text, job.controller.signal)
             const { result } = await job.request
             if (jobRef.current !== job) return
+            const suggestions = result.recommendations || []
+            if (suggestions.length || (result.next_action === "ask_clarification" &&
+                !result.pending && Object.keys(result.menu_preferences || {}).length)) {
+                context.current.onRecommendations(suggestions)
+            }
             setDraft(result.cart.map((line) => line.quantity == null
                 ? `${line.menu} 수량 확인 중` : `${line.menu} ${line.quantity}개`).join(", "))
-            reply = result.message
-            if (result.next_action === "request_quote" && result.ready_for_quote && result.items.length) {
-                const current = context.current
-                const cartSignature = JSON.stringify(current.cart)
-                const lines = mergeOrder(current.cart, result.items)
-                const quote = await quoteVoiceOrder(current.orderType, lines)
-                if (jobRef.current !== job) return
-                const menuText = quote.items.map((item) => {
-                    const temperature = { ICE: "아이스", HOT: "따뜻한" }[item.temperature]
-                    const size = item.temperature && { Regular: "보통 사이즈", Large: "큰 사이즈" }[item.size]
-                    return [temperature, item.menuName, size, item.shots > 0 && `샷 ${item.shots}개 추가`, `${item.quantity}개`].filter(Boolean).join(" ")
-                }).join(", ")
-                reply = `${menuText}. 총 ${new Intl.NumberFormat("ko-KR").format(quote.totalPrice)}원입니다. 맞으면 ‘네, 주문할게요’라고 말씀해 주세요.`
-                job.quote = { cart: lines, cartSignature, orderType: current.orderType, amount: quote.totalPrice, message: reply }
-                setPending(job.quote)
-                setPhase("quote")
-            } else if (result.next_action === "cancel_checkout") {
-                setPhase("reply")
-                reply = "결제 요청을 취소했어요. " + reply
-            } else if (result.ready_for_quote && result.next_action === "continue") {
-                setPhase("reply")
-                reply += " 더 필요한 메뉴를 말씀하시거나 ‘결제해 주세요’라고 말씀해 주세요."
-            } else {
-                setPhase(result.next_action === "ask_clarification" ? "question" : "reply")
+            job.items = readyItems(result)
+            if (job.items && (result.next_action === "request_quote" || wantsCheckout)) {
+                await checkout(job, job.items)
+                return
             }
+            void speakAndListen(job, voiceReply(result, job.items))
         } catch (error) {
-            reply = null
-            if (jobRef.current === job) setPhase("retry")
-            if (jobRef.current === job) setSpeechStatus(error.message + " 음성 주문을 다시 누르거나 터치 주문을 이용해 주세요.")
+            if (jobRef.current !== job) return
+            setPhase("retry")
+            setSpeechStatus(error.message + " 다시 말하기를 눌러 주세요.")
         } finally {
             job.request = null
             job.busy = false
         }
-        if (reply && jobRef.current === job) speakAndListen(job, reply)
     }
 
     function listen(job, keepMessage = false) {
-        if (jobRef.current !== job || job.recognition || job.utterance || job.busy || job.committing) return
+        if (jobRef.current !== job || job.recognition || job.speech || job.busy) return
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
         if (!SpeechRecognition) {
             setPhase("retry")
             setSpeechStatus("Chrome에서 열거나 터치 주문을 이용해 주세요.")
             return
         }
-        try {
-            const recognition = new SpeechRecognition()
-            job.recognition = recognition
-            recognition.lang = "ko-KR"
-            recognition.interimResults = false
-            recognition.continuous = false
-            recognition.onresult = (event) => {
-                if (jobRef.current !== job || job.recognition !== recognition) return
-                const text = event.results[event.results.length - 1][0].transcript.trim()
-                if (!text) return
-                stopRecognition(job)
-                setListening(false)
-                void processText(job, text)
-            }
-            recognition.onerror = (event) => {
-                if (jobRef.current !== job || job.recognition !== recognition) return
-                stopRecognition(job)
-                setListening(false)
-                setPhase("retry")
-                setSpeechStatus(event.error === "not-allowed"
-                    ? "마이크 권한을 허용한 뒤 음성 주문을 다시 누르거나 터치 주문을 이용해 주세요."
-                    : "음성을 인식하지 못했어요. 음성 주문을 다시 누르거나 터치 주문을 이용해 주세요.")
-            }
-            recognition.onend = () => {
-                if (jobRef.current !== job || job.recognition !== recognition) return
+        setPhase("starting")
+        setTranscript("")
+        if (!keepMessage) setSpeechStatus(job.lastQuestion || "")
+        job.recognition = createSpeechTurn(SpeechRecognition, {
+            onStart: () => setPhase("listening"),
+            onTranscript: setTranscript,
+            onText: (text) => {
                 job.recognition = null
-                setListening(false)
+                job.lastQuestion = ""
+                void processText(job, text)
+            },
+            onRetry: (message) => {
+                job.recognition = null
                 setPhase("retry")
-                setSpeechStatus("들리지 않았어요. 음성 주문을 다시 누르거나 터치 주문을 이용해 주세요.")
-            }
-            recognition.start()
-            setListening(true)
-            if (!keepMessage) {
-                setPhase(job.quote ? "quote" : "listening")
-                setSpeechStatus("듣고 있어요. 주문을 말씀해 주세요.")
-            }
-        } catch {
-            stopRecognition(job)
-            setListening(false)
-            setPhase("retry")
-            setSpeechStatus("마이크를 시작할 수 없어요. 권한을 확인하거나 터치 주문을 이용해 주세요.")
-        }
+                setSpeechStatus(message)
+            },
+        })
+        job.recognition.start()
     }
 
     function toggleListen() {
-        if (!jobRef.current) {
+        const firstTurn = !jobRef.current
+        if (firstTurn) {
             jobRef.current = { id: crypto.randomUUID(), controller: new AbortController() }
         }
         const job = jobRef.current
+        if (ttsUrl && window.AudioContext) {
+            // 사용자 클릭 시점에 오디오를 활성화해야 비동기 합성 후에도 재생할 수 있다.
+            try {
+                if (!job.audio) {
+                    job.audio = new window.AudioContext()
+                    void warmSpeech(job.audio, ttsUrl, voice, job.controller.signal)
+                }
+                if (job.audio.state === "suspended") void job.audio.resume().catch(() => {})
+            } catch { /* 브라우저 음성 사용 */ }
+        }
+        if (firstTurn) {
+            void speakAndListen(job, greeting)
+            return
+        }
         if (job.recognition) {
             stopRecognition(job)
-            setListening(false)
             setPhase("retry")
-            setSpeechStatus("인식을 멈췄어요. 음성 주문을 누르면 이어서 말할 수 있어요.")
+            setSpeechStatus("음성 인식을 멈췄어요. 준비되시면 이어서 말씀해 주세요.")
             return
         }
         listen(job)
     }
 
-    return { listening, speechStatus, phase, transcript, draft, pending, confirming, toggleListen, stopListening, confirmPending }
+    return { listening: phase === "listening", speechStatus, phase, transcript, draft, toggleListen, stopListening }
 }

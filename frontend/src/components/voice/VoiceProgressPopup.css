@@ -4,20 +4,23 @@
     right: clamp(12px, 3vw, 48px);
     bottom: clamp(12px, 3vw, 32px);
     width: min(32rem, calc(100vw - 24px));
-    max-height: min(38rem, calc(100dvh - 24px));
+    height: min(18rem, calc(100dvh - 24px));
+    display: grid;
+    grid-template-rows: auto minmax(0, max-content) auto;
+    align-content: start;
     overflow: auto;
     box-sizing: border-box;
-    padding: clamp(16px, 2.5vw, 28px);
-    border: 2px solid #c7dcf5;
-    border-radius: 22px;
+    padding: clamp(16px, 2vw, 20px);
+    border: 1px solid #c8daf2;
+    border-radius: 26px;
+    container-type: inline-size;
     background: #fff;
     box-shadow: 0 12px 42px #102a5040;
     color: #132c48;
     overflow-wrap: anywhere;
 }
 
-.voice-progress-header,
-.voice-progress-actions {
+.voice-progress-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -36,7 +39,7 @@
 .voice-progress-close {
     background: #f0f5fb;
     border: 1px solid #c5d4e6;
-    border-radius: 10px;
+    border-radius: 999px;
     color: inherit;
     font: inherit;
     font-weight: 700;
@@ -48,7 +51,7 @@
 .voice-progress-popup h2 {
     font-size: 1.4rem;
     line-height: 1.3;
-    margin: 16px 0 8px;
+    margin: 0 0 8px;
 }
 
 .voice-progress-popup p {
@@ -70,18 +73,105 @@
     margin-right: 5px;
 }
 
+.voice-progress-popup:has(.voice-progress-card) {
+    grid-template-rows: auto minmax(0, max-content) minmax(5rem, 1fr);
+}
+
 .voice-progress-card {
-    margin: 14px 0;
+    flex: 0 0 auto;
+    margin: 0;
     padding: 10px 14px;
     border-radius: 12px;
     background: #f1f6fb;
 }
 
-.voice-progress-popup .button {
-    margin-top: 10px;
-    min-height: 44px;
+.voice-progress-card p {
+    font-size: 1.15rem;
+    margin-bottom: 0;
 }
 
-.voice-progress-actions strong {
-    font-size: 1.3rem;
+.voice-progress-popup .voice-progress-draft {
+    margin: 8px 0 0;
+}
+
+.voice-progress-main {
+    margin: 0.75rem 0 10px;
+    overflow-y: auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.voice-progress-main [role="status"] > :last-child {
+    margin-bottom: 0;
+}
+
+.voice-progress-main [role="status"] {
+    min-width: 0;
+}
+
+.voice-retry {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: 0.85rem 1.25rem;
+    gap: 0.5rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 1.1rem;
+    line-height: 1.3;
+    color: white;
+    background: linear-gradient(115deg, #2254c9, #00788b);
+    box-shadow: 0 5px 12px #154fb62e;
+}
+
+.voice-retry:hover {
+    background: linear-gradient(115deg, #1944b4, #006879);
+}
+
+.voice-retry:active {
+    box-shadow: inset 0 2px 4px #123b9b40;
+}
+
+@container (max-width: 26rem) {
+    .voice-progress-main {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+    .voice-retry {
+        align-self: center;
+        width: min(100%, 15rem);
+    }
+}
+
+.voice-progress-popup .voice-caption {
+    font-size: 1.2rem;
+    line-height: 1.55;
+    word-break: keep-all;
+}
+
+.voice-progress-popup[data-phase="speaking"] .voice-caption {
+    color: #164d9a;
+    font-weight: 600;
+}
+
+.voice-progress-details {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.voice-progress-main [role="status"] {
+    max-width: 100%;
+}
+
+@container (max-width: 26rem) {
+    .voice-progress-main {
+        justify-content: safe flex-end;
+    }
 }

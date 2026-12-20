@@ -100,3 +100,25 @@
         font-size: 0.88rem;
     }
 }
+
+.recommendation-empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #344c64;
+    word-break: keep-all;
+}
+
+.voice-catalogue[data-recommended="true"] {
+    justify-content: flex-start;
+}
+
+.voice-catalogue[data-recommended="true"] .product-grid {
+    flex: none;
+}
+
+.voice-catalogue[data-recommended="true"] .menu-pagination {
+    margin-top: 0;
+    justify-content: flex-start;
+}
