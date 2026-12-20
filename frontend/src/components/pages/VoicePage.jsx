@@ -2,6 +2,7 @@ import "./VoicePage.css"
 import ProductGrid from "../menu/ProductGrid"
 import MenuPagination from "../menu/MenuPagination"
 import VoiceProgressPopup from "../voice/VoiceProgressPopup"
+import { useI18n } from "../../i18n/context"
 
 /**
  * VoicePage
@@ -16,44 +17,42 @@ import VoiceProgressPopup from "../voice/VoiceProgressPopup"
  *   onSelectProduct  {Function}  상품 선택 핸들러
  *   onPageChange     {Function}  페이지 변경 핸들러
  *   speechStatus     {string}    음성 상태 안내 문구
+ *   notice           {string}    메뉴 그리드 위 안내 문구 (AI 추천 탭의 추천 조건·빈 상태 안내)
  */
 function VoicePage({
     products = [],
-    showingAI = false,
-    emptyMessage = "",
     pageSize = 6,
     currentPage = 1,
     totalPages = 1,
     onSelectProduct,
     onPageChange,
     speechStatus = "",
+    notice = "",
     draft = "",
     voiceProgress,
 }) {
+    const { t } = useI18n()
+
     return (
-        <section className="voice-page-v2" aria-label="메뉴 화면">
+        <section className="voice-page-v2" aria-label={t("voice.pageAria")}>
             {/* 메뉴 카탈로그 (터치 메뉴와 동일) */}
-            <div className="voice-catalogue" data-recommended={showingAI}>
-                {emptyMessage ? (
-                    <p role="status" className="recommendation-empty">{emptyMessage}</p>
-                ) : (
-                    <>
-                        <ProductGrid
-                            products={products}
-                            pageSize={pageSize}
-                            onSelectProduct={onSelectProduct}
-                        />
-                        {(!showingAI || totalPages > 1) && (
-                            <MenuPagination
-                                currentPage={currentPage}
-                                totalPages={totalPages}
-                                onPrev={() => onPageChange?.(currentPage - 1)}
-                                onNext={() => onPageChange?.(currentPage + 1)}
-                                onPageChange={onPageChange}
-                            />
-                        )}
-                    </>
+            <div className="voice-catalogue">
+                {notice && (
+                    <p className="menu-notice" role="status">
+                        {notice}
+                    </p>
                 )}
+                <MenuPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={onPageChange}
+                >
+                    <ProductGrid
+                        products={products}
+                        pageSize={pageSize}
+                        onSelectProduct={onSelectProduct}
+                    />
+                </MenuPagination>
             </div>
 
             {voiceProgress ? (
@@ -63,7 +62,9 @@ function VoicePage({
                     draft={draft}
                 />
             ) : (
-                <p className="voice-inline-status" role="status">{speechStatus}</p>
+                <p className="voice-inline-status" role="status">
+                    {speechStatus}
+                </p>
             )}
         </section>
     )

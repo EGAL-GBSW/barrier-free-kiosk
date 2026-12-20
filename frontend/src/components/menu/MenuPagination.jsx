@@ -1,8 +1,13 @@
 import "./MenuPagination.css"
+import { useI18n } from "../../i18n/context"
 
 /**
  * MenuPagination
- * 레퍼런스 ./frontend/app.js의 .menu-pagination 컴포넌트
+ * 메뉴 그리드(children)를 가운데 두고, 이전/다음 버튼을 그리드 양옆 빈 공간에 배치합니다.
+ * (버튼이 그리드 아래에 있으면 하단 독에 가려 스크롤해야 하는 문제를 피하기 위함)
+ *
+ *   [ ‹ 이전 ]  [   메뉴 그리드   ]  [ 다음 › ]
+ *                                     1 / 2
  *
  * Props:
  *   currentPage   {number}    현재 페이지 (1부터 시작)
@@ -10,6 +15,7 @@ import "./MenuPagination.css"
  *   onPrev        {Function}  이전 버튼 클릭 핸들러
  *   onNext        {Function}  다음 버튼 클릭 핸들러
  *   onPageChange  {Function}  페이지 변경 핸들러 (nextPage: number) => void
+ *   children      {ReactNode} 가운데에 표시할 메뉴 그리드
  */
 function MenuPagination({
     currentPage = 1,
@@ -17,7 +23,10 @@ function MenuPagination({
     onPrev,
     onNext,
     onPageChange,
+    children,
 }) {
+    const { t } = useI18n()
+
     const handlePrev = () => {
         if (currentPage > 1) {
             onPrev?.()
@@ -33,55 +42,64 @@ function MenuPagination({
     }
 
     return (
-        <nav className="menu-pagination" aria-label="메뉴 페이지">
-            <button
-                type="button"
-                className="page-button"
-                onClick={handlePrev}
-                disabled={currentPage <= 1}
-                aria-label="이전 페이지"
-            >
-                <svg
-                    className="icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+        <div className="menu-stage">
+            <div className="menu-stage-side">
+                <button
+                    type="button"
+                    className="page-button"
+                    onClick={handlePrev}
+                    disabled={currentPage <= 1}
+                    aria-label={t("page.prevAria")}
                 >
-                    <path d="m14 6-6 6 6 6" />
-                </svg>
-                <span>이전</span>
-            </button>
+                    <svg
+                        className="icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="m14 6-6 6 6 6" />
+                    </svg>
+                    <span>{t("page.prev")}</span>
+                </button>
+            </div>
 
-            <span aria-live="polite">
-                <strong>{currentPage}</strong> / {totalPages}
-            </span>
+            <div className="menu-stage-content">{children}</div>
 
-            <button
-                type="button"
-                className="page-button"
-                onClick={handleNext}
-                disabled={currentPage >= totalPages}
-                aria-label="다음 페이지"
-            >
-                <span>다음</span>
-                <svg
-                    className="icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+            <div className="menu-stage-side">
+                <button
+                    type="button"
+                    className="page-button"
+                    onClick={handleNext}
+                    disabled={currentPage >= totalPages}
+                    aria-label={t("page.nextAria")}
                 >
-                    <path d="M5 12h14m-6-6 6 6-6 6" />
-                </svg>
-            </button>
-        </nav>
+                    <svg
+                        className="icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="m10 6 6 6-6 6" />
+                    </svg>
+                    <span>{t("page.next")}</span>
+                </button>
+                <span
+                    className="menu-page-indicator"
+                    role="status"
+                    aria-label={t("page.aria")}
+                >
+                    <strong>{currentPage}</strong> / {totalPages}
+                </span>
+            </div>
+        </div>
     )
 }
 

@@ -1,3 +1,4 @@
+import { resolveRecommendation } from "../menu/recommendation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { analyzeVoice, closeVoiceSession, quoteVoiceOrder } from "../../api/client"
 import { lineKey, MENUS, total } from "../menu/menuData"
@@ -35,14 +36,14 @@ function mergeOrder(touchCart, aiItems) {
     return [...merged.values()]
 }
 
-export function useAiVoiceOrder({ cart, orderType, onCheckoutReady, onRecommendations }) {
+export function useAiVoiceOrder({ cart, orderType, onCheckoutReady, onRecommend }) {
     const [speechStatus, setSpeechStatus] = useState("")
     const [phase, setPhase] = useState("idle")
     const [transcript, setTranscript] = useState("")
     const [draft, setDraft] = useState("")
     const jobRef = useRef(null)
-    const context = useRef({ cart, orderType, onCheckoutReady, onRecommendations })
-    useEffect(() => { context.current = { cart, orderType, onCheckoutReady, onRecommendations } }, [cart, orderType, onCheckoutReady, onRecommendations])
+    const context = useRef({ cart, orderType, onCheckoutReady, onRecommend })
+    useEffect(() => { context.current = { cart, orderType, onCheckoutReady, onRecommend } }, [cart, orderType, onCheckoutReady, onRecommend])
 
     const stopListening = useCallback(() => {
         const job = jobRef.current
@@ -122,10 +123,16 @@ export function useAiVoiceOrder({ cart, orderType, onCheckoutReady, onRecommenda
             job.request = analyzeVoice(job.id, text, job.controller.signal)
             const { result } = await job.request
             if (jobRef.current !== job) return
-            const suggestions = result.recommendations || []
-            if (suggestions.length || (result.next_action === "ask_clarification" &&
-                !result.pending && Object.keys(result.menu_preferences || {}).length)) {
-                context.current.onRecommendations(suggestions)
+            const signature = JSON.stringify(result.cart)
+            const recommendation = resolveRecommendation(result, text, {
+                allowLocal: signature === (job.lastCartSignature ?? "[]"),
+            })
+            job.lastCartSignature = signature
+            if (recommendation) {
+                context.current.onRecommend?.(recommendation)
+            } else if (result.next_action === "ask_clarification" && !result.pending &&
+                Object.keys(result.menu_preferences || {}).length) {
+                context.current.onRecommend?.({ menuIds: [], keywords: [], source: "ai" })
             }
             setDraft(result.cart.map((line) => line.quantity == null
                 ? `${line.menu} 수량 확인 중` : `${line.menu} ${line.quantity}개`).join(", "))
