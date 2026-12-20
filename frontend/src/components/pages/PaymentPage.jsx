@@ -29,6 +29,7 @@ function PaymentPage({
     onPay,
     busy = false,
     demo = false,
+    widgetDemo = false,
 }) {
     const [widgets, setWidgets] = useState(null)
     const { t, money } = useI18n()
@@ -39,7 +40,7 @@ function PaymentPage({
             <header className="checkout-top">
                 <span className="checkout-brand">{t("start.brand")}</span>
                 <h2>{t(demo ? "dock.review" : "dock.pay")}</h2>
-                <span className="checkout-test-tag">{t(demo ? "payment.tagDemo" : "payment.tagTest")}</span>
+                <span className="checkout-test-tag">{t(demo || widgetDemo ? "payment.tagDemo" : "payment.tagTest")}</span>
             </header>
 
             <StepBar currentStep={4} isCheckoutOpen demo={demo} />
@@ -51,7 +52,7 @@ function PaymentPage({
                         <h3>{t("payment.demoTitle")}</h3>
                         <p>{t("payment.demoDesc")}</p>
                     </section>
-                ) : <TossCheckout amount={amount} onReadyChange={setWidgets} />}
+                ) : <TossCheckout widgetDemo={widgetDemo} amount={amount} onReadyChange={setWidgets} />}
             </div>
 
             <footer className="checkout-bottom">

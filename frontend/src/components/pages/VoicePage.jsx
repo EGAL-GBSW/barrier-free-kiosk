@@ -29,9 +29,6 @@ function VoicePage({
     speechStatus = "",
     notice = "",
     draft = "",
-    pendingQuote,
-    onConfirmQuote,
-    confirmingQuote,
     voiceProgress,
 }) {
     const { t } = useI18n()
@@ -63,9 +60,6 @@ function VoicePage({
                     {...voiceProgress}
                     message={speechStatus}
                     draft={draft}
-                    quote={pendingQuote}
-                    onConfirm={onConfirmQuote}
-                    confirming={confirmingQuote}
                 />
             ) : (
                 <p className="voice-inline-status" role="status">

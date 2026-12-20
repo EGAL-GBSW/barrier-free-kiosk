@@ -17,3 +17,7 @@
 `POST /payments/orders`는 서버 가격으로 계산한 결제 대기 주문을 만듭니다. `POST /payments/confirm`은 DB 금액과 토스 응답을 검증하고, 토스가 `DONE`으로 응답했을 때만 `PAID`를 기록합니다. 새로고침에서 동일한 승인 결과를 재사용합니다. 입금 대기·실패를 완료로 표시하지 않습니다. 실결제 키는 지원하지 않습니다.
 
 [토스페이먼츠 공식 주문서 연동 가이드](https://docs.tosspayments.com/guides/v2/payment-widget/integration)
+
+## 결제 수단 선택을 포함한 주문 접수 시연
+
+프론트 개발 환경에서 `VITE_CHECKOUT_MODE=widget-demo`와 `VITE_TOSS_CLIENT_KEY`에 해당하는 테스트 위젯 설정을 사용합니다. 결제 수단은 화면에서만 선택하며 별도 저장하지 않습니다. **결제하기**를 누르면 `POST /orders`로 주문을 저장하고 응답의 `orderId`를 표시합니다. 토스 승인 요청이나 결제 완료 처리는 하지 않습니다. 위젯 로드에는 인터넷 연결과 테스트 클라이언트 키가 필요합니다.

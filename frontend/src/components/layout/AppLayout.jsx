@@ -81,6 +81,7 @@ function AppLayout({
     language = "ko",
     onLanguage,
     isCheckoutOpen = false,
+    widgetDemo = false,
     onCheckout,
     toast: toastProps = { message: "", visible: false },
     overlay: overlayProps = { visible: false },
@@ -239,28 +240,17 @@ function AppLayout({
         cart,
         orderType,
         onRecommend: handleRecommend,
-        onConfirmOrder: async (quote) => {
-            if (checkoutLock.current) throw new Error(t("dialog.alreadyProcessing"))
-            if (onCheckout) {
-                setCart(quote.cart)
-                setCheckoutReturnPage(activePage)
-                setInternalPage("payment")
-                return
-            }
-            checkoutLock.current = true
-            try {
-                const order = await createOrder(quote.orderType, quote.cart, quote.amount)
-                setReceipt(toReceipt(order))
-                setInternalPage("complete")
-            } finally {
-                checkoutLock.current = false
-            }
+        onCheckoutReady: (lines) => {
+            if (checkoutLock.current) throw new Error(t("voice.confirming"))
+            setCart(lines)
+            setCheckoutReturnPage(activePage)
+            setInternalPage("payment")
         },
     })
     const voiceOrder = useTeamAi ? aiVoiceOrder : browserVoiceOrder
 
     // 폰트 단계 및 카테고리에 따른 메뉴 필터링 및 페이징 계산
-    const pageSize = font === 2 ? 2 : 6
+    const pageSize = font === 2 ? 2 : activeCategory === "ai" ? 3 : 6
     const filteredProducts =
         activeCategory === "ai"
             ? recommendation
@@ -294,7 +284,6 @@ function AppLayout({
     // 왼쪽 탭의 터치/음성 주문 전환
     // 음성 주문: 음성 인식 시작 + 화면 중앙에 "음성 주문이 시작되었습니다." 안내
     const handleOrderMode = (mode) => {
-        if (aiVoiceOrder.confirming) return
         setOrderMode(mode)
         if (mode === "touch") {
             voiceOrder.stopListening()
@@ -368,10 +357,11 @@ function AppLayout({
         setCheckoutBusy(true)
         setCheckoutError("")
         try {
-            if (onCheckout) {
+            if (onCheckout && !widgetDemo) {
                 await onCheckout({ cart, orderType, widgets })
             } else {
-                const order = await createOrder(orderType, cart)
+                const order = await createOrder(orderType, cart, total(cart))
+                if (!order?.orderId) throw new Error(t("payment.noOrderId"))
                 setReceipt(toReceipt(order))
                 setInternalPage("complete")
             }
@@ -530,13 +520,9 @@ function AppLayout({
                     speechStatus={orderMode === "voice" ? voiceOrder.speechStatus : ""}
                     notice={aiNotice}
                     draft={useTeamAi ? aiVoiceOrder.draft : ""}
-                    pendingQuote={useTeamAi ? aiVoiceOrder.pending : null}
-                    onConfirmQuote={aiVoiceOrder.confirmPending}
-                    confirmingQuote={aiVoiceOrder.confirming}
                     voiceProgress={useTeamAi ? {
                         phase: aiVoiceOrder.phase,
                         transcript: aiVoiceOrder.transcript,
-                        listening: aiVoiceOrder.listening,
                         onRetry: aiVoiceOrder.toggleListen,
                         onClose: () => handleOrderMode("touch"),
                     } : null}
@@ -685,7 +671,7 @@ function AppLayout({
                 </div>
                 <div className="dock-payment-summary">
                     <div className="dock-amount">
-                        <span>{t(onCheckout ? "dock.totalPay" : "dock.totalOrder")}</span>
+                        <span>{t(onCheckout || widgetDemo ? "dock.totalPay" : "dock.totalOrder")}</span>
                         <strong aria-live="polite">{money(cartTotal)}</strong>
                     </div>
                     <button
@@ -716,7 +702,7 @@ function AppLayout({
                         <path d="M4 7V5l13-3v5M3 7h17v14H3V7Z" />
                         <path d="M16 12h6v5h-6a2.5 2.5 0 0 1 0-5Z" />
                     </svg>
-                    <span>{t(onCheckout ? "dock.pay" : "dock.review")}</span>
+                    <span>{t(onCheckout || widgetDemo ? "dock.pay" : "dock.review")}</span>
                 </button>
             </section>
         )
@@ -746,7 +732,8 @@ function AppLayout({
                     onBack={handleCheckoutBack}
                     onPay={handleCheckout}
                     busy={checkoutBusy}
-                    demo={!onCheckout}
+                    demo={!onCheckout && !widgetDemo}
+                    widgetDemo={widgetDemo}
                 />
             )}
 
@@ -764,7 +751,7 @@ function AppLayout({
                         onLanguage={onLanguage}
                     />
                     <StepBar
-                        demo={!onCheckout && !completeSlot}
+                        demo={!onCheckout && !completeSlot && (!widgetDemo || isComplete)}
                         currentStep={stepNumber}
                         isCheckoutOpen={isCheckoutOpen}
                     />

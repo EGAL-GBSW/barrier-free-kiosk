@@ -49,6 +49,29 @@ function CategoryTabs({
         <nav className="category-tabs" aria-label={t("category.aria")}>
             {/* ── 카테고리 탭 리스트 ── */}
             <div className="category-tab-list">
+                {/* AI 추천: 음성으로 말한 특징(따뜻한, 달달한 등)에 맞는 메뉴만 모아 보여주는 카테고리 */}
+                <button
+                    type="button"
+                    className={`ai-recommend-tab${isAiActive ? " active" : ""}`}
+                    data-value="ai"
+                    aria-pressed={isAiActive}
+                    onClick={() => onSelectCategory?.("ai")}
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" />
+                        <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" />
+                    </svg>
+                    <span>{t("category.ai")}</span>
+                </button>
+
                 {categories.map((c) => {
                     const isActive = activeCategory === c.id
                     return (
@@ -71,28 +94,6 @@ function CategoryTabs({
 
             {/* ── 주문 방식 (터치 / 음성): 카테고리와 글자 크기 조절 사이 빈 공간 ── */}
             <div className="order-mode-toggle">
-                {/* AI 추천: 음성으로 말한 특징(따뜻한, 달달한 등)에 맞는 메뉴만 모아 보여주는 카테고리 */}
-                <button
-                    type="button"
-                    className={`ai-recommend-tab${isAiActive ? " active" : ""}`}
-                    aria-pressed={isAiActive}
-                    onClick={() => onSelectCategory?.("ai")}
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" />
-                        <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" />
-                    </svg>
-                    <span>{t("category.ai")}</span>
-                </button>
-
                 {/* 주문 방식 전환: 하나의 버튼이 "바꿀 방식"을 보여줌 (터치 중 → 음성 주문, 음성 중 → 터치 주문) */}
                 <button
                     type="button"

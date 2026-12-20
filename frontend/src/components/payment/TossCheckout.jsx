@@ -48,7 +48,7 @@ function loadSDK() {
  *   amount         {number}    결제 금액
  *   onReadyChange  {Function}  위젯 준비 상태 변경 (widgets | null) => void
  */
-function TossCheckout({ amount, onReadyChange }) {
+function TossCheckout({ amount, onReadyChange, widgetDemo = false }) {
     const { t } = useI18n()
     // loading: 불러오는 중, ready: 준비 완료, Error 객체: 실패
     const [status, setStatus] = useState("loading")
@@ -131,7 +131,7 @@ function TossCheckout({ amount, onReadyChange }) {
                 </button>
             )}
             <p className="toss-test-note">
-                {t("toss.note")}
+                {t(widgetDemo ? "toss.widgetDemo" : "toss.note")}
             </p>
         </section>
     )

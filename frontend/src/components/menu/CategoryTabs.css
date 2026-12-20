@@ -177,3 +177,14 @@
         height: 18px;
     }
 }
+
+.category-tabs .category-tab-list {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+@media (max-height: 875px) {
+    .category-tabs .category-tab-list { gap: 6px; }
+    .category-tabs .category-tab, .category-tabs .ai-recommend-tab { min-height: 46px; padding-block: 8px; }
+}
