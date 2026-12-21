@@ -22,12 +22,13 @@ export default function VoiceProgressPopup({ phase, transcript, message, draft, 
     return (
         <aside className="voice-progress-popup" aria-label={t("voice.popupAria")} data-phase={phase}>
             <header className="voice-progress-header">
-                <h2 role="status" className={listening ? "voice-progress-mic" : undefined}>
-                    {listening && <span aria-hidden="true" />}{t(`voice.phase.${phase}`)}
-                </h2>
+                <strong className="voice-progress-guide">{t("voice.guide")}</strong>
                 <button type="button" className="voice-progress-close" onClick={onClose}>{t("common.close")}</button>
             </header>
             <div className="voice-progress-body" ref={bodyRef}>
+                <h2 role="status" className={listening ? "voice-progress-mic" : undefined}>
+                    {listening && <span aria-hidden="true" />}{t(`voice.phase.${phase}`)}
+                </h2>
                 <div className="voice-progress-main">
                     <div role="status" aria-live="polite" aria-atomic="true">
                         {lang !== "ko" && <p className="voice-progress-note">{t("voice.koreanOnly")}</p>}
