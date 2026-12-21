@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react"
 import "./VoicePage.css"
 import ProductGrid from "../menu/ProductGrid"
 import MenuPagination from "../menu/MenuPagination"
@@ -32,9 +33,38 @@ function VoicePage({
     voiceProgress,
 }) {
     const { t } = useI18n()
+    const pageRef = useRef(null)
+    const showRecommendations = Boolean(notice && products.length && voiceProgress && voiceProgress.phase !== "idle")
+
+    const firstProductId = products[0]?.id
+    useLayoutEffect(() => {
+        if (!showRecommendations) return
+        const page = pageRef.current
+        const card = page.querySelector(".product-card")
+        if (!card) return
+
+        // 같은 그리드 행의 카드는 높이가 같으므로 첫 카드 아래부터 안내창을 배치한다.
+        const update = () => {
+            const bottom = Math.ceil(card.getBoundingClientRect().bottom)
+            page.style.setProperty("--first-row-bottom", `${bottom}px`)
+        }
+        update()
+        const observer = new ResizeObserver(update)
+        observer.observe(card)
+        observer.observe(page)
+        observer.observe(page.querySelector(".menu-notice"))
+        window.addEventListener("resize", update)
+        document.addEventListener("scroll", update, true)
+        return () => {
+            observer.disconnect()
+            window.removeEventListener("resize", update)
+            document.removeEventListener("scroll", update, true)
+            page.style.removeProperty("--first-row-bottom")
+        }
+    }, [showRecommendations, firstProductId, notice, pageSize])
 
     return (
-        <section className="voice-page-v2" aria-label={t("voice.pageAria")}>
+        <section ref={pageRef} data-recommendations={showRecommendations || undefined} className="voice-page-v2" aria-label={t("voice.pageAria")}>
             {/* 메뉴 카탈로그 (터치 메뉴와 동일) */}
             <div className="voice-catalogue">
                 {notice && (
